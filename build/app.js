@@ -2000,15 +2000,48 @@ function pageBlogPost(post){
 }
 
 /* ── Contact ──────────────────────────────────────────────────── */
-function contactForm(serviceName){
-  var prefill = serviceName ? ("Hi "+COMPANY.name+", I'd like to talk about "+serviceName+".\n\n") : "";
+/* Country codes for the phone field, in display order (+91 is the default). */
+var CF_COUNTRIES = [
+  ['+91','🇮🇳','India'], ['+971','🇦🇪','UAE'], ['+974','🇶🇦','Qatar'], ['+966','🇸🇦','Saudi Arabia'],
+  ['+968','🇴🇲','Oman'], ['+965','🇰🇼','Kuwait'], ['+973','🇧🇭','Bahrain'], ['+44','🇬🇧','United Kingdom'],
+  ['+1','🇺🇸','USA / Canada'], ['+61','🇦🇺','Australia'], ['+65','🇸🇬','Singapore'], ['+60','🇲🇾','Malaysia'],
+  ['+49','🇩🇪','Germany'], ['+33','🇫🇷','France'], ['+353','🇮🇪','Ireland'], ['+64','🇳🇿','New Zealand']
+];
+
+/* service: a SERVICES entry (service contact page) or nothing (general /contact page).
+   The form posts to /api/contact-lead; see the submit handler in attachHandlers(). */
+function contactForm(service){
+  var countryOpts = CF_COUNTRIES.map(function(c, i){
+    return '<option value="'+c[0]+'"'+(i === 0 ? ' selected' : '')+' title="'+c[2]+'">'+c[1]+' '+c[0]+'</option>';
+  }).join('');
+  var serviceField = service ? '' : (
+      '<div class="field"><label for="cf-service">Service</label>'
+    +   '<select id="cf-service" name="service" required>'
+    +     '<option value="" disabled selected>Select a service</option>'
+    +     SERVICES.map(function(s){ return '<option value="'+s.slug+'">'+s.name+'</option>'; }).join('')
+    +   '</select>'
+    +   '<span class="err">Please choose a service</span></div>'
+  );
   return ''
-  + '<form id="contact-form" data-service="'+(serviceName||'')+'" style="display:flex;flex-direction:column;gap:24px">'
-  +   '<div class="field"><label for="cf-name">Name</label><input id="cf-name" required placeholder="Your name" /></div>'
-  +   '<div class="field"><label for="cf-email">Email</label><input id="cf-email" type="email" required placeholder="you@company.com" /></div>'
-  +   '<div class="field"><label for="cf-message">Message</label><textarea id="cf-message" required rows="5" placeholder="Tell us about your store, funnel, or project">'+prefill+'</textarea></div>'
-  +   '<button type="submit" class="btn btn-teal" style="width:fit-content">Send message <span aria-hidden="true">↗</span></button>'
-  +   '<p id="cf-note" class="form-note" style="display:none">Opening your email client to send this to '+COMPANY.email+'. If nothing opened, email us directly.</p>'
+  + '<form id="contact-form" novalidate'+(service ? ' data-service="'+service.slug+'"' : '')+' style="display:flex;flex-direction:column;gap:22px">'
+  +   '<div class="field-row">'
+  +     '<div class="field"><label for="cf-name">Name</label><input id="cf-name" name="name" required maxlength="80" autocomplete="name" placeholder="Your name" /><span class="err">Please enter your name</span></div>'
+  +     '<div class="field"><label for="cf-company">Company</label><input id="cf-company" name="company" required maxlength="200" autocomplete="organization" placeholder="Company or brand" /><span class="err">Please enter your company or brand</span></div>'
+  +   '</div>'
+  +   '<div class="field-row">'
+  +     '<div class="field"><label for="cf-email">Email</label><input id="cf-email" name="email" type="email" required maxlength="100" autocomplete="email" placeholder="you@company.com" /><span class="err">Please enter a valid email</span></div>'
+  +     '<div class="field"><label for="cf-phone">Phone or WhatsApp</label>'
+  +       '<div class="phone-wrap">'
+  +         '<select id="cf-cc" name="cc" aria-label="Country code">'+countryOpts+'</select>'
+  +         '<input id="cf-phone" name="phone" type="tel" inputmode="tel" autocomplete="tel-national" required maxlength="20" placeholder="98765 43210" />'
+  +       '</div>'
+  +       '<span class="err">Please enter a valid phone number</span></div>'
+  +   '</div>'
+  +   serviceField
+  +   '<div class="field"><label for="cf-message">Message</label><textarea id="cf-message" name="message" required rows="5" maxlength="5000" placeholder="Tell us about your store, funnel, or project"></textarea><span class="err">Please tell us a little about the project</span></div>'
+  +   '<div class="cf-hp" aria-hidden="true"><label for="cf-hp">Leave this field empty</label><input id="cf-hp" name="hp" type="text" tabindex="-1" autocomplete="off" /></div>'
+  +   '<button type="submit" class="btn btn-teal cf-submit">Send message <span aria-hidden="true">↗</span></button>'
+  +   '<p id="cf-status" class="form-status" role="status" aria-live="polite"></p>'
   + '</form>';
 }
 
@@ -2079,7 +2112,7 @@ function pageContactService(service){
   + '</section>'
   + '<section class="section">'
   +   '<div class="wrap grid-contact">'
-  +     '<div>'+contactForm(service.name)+'</div>'
+  +     '<div>'+contactForm(service)+'</div>'
   +     '<div>'
   +       '<p class="faint" style="font-size:12px;text-transform:uppercase;letter-spacing:.08em">What&rsquo;s included in '+service.name+'</p>'
   +       '<ul style="margin-top:20px;border-top:1px solid var(--line);padding-top:20px;display:flex;flex-direction:column;gap:12px">'+deliverables+'</ul>'
@@ -2214,20 +2247,158 @@ function attachHandlers(){
   }
 
   var form = document.getElementById('contact-form');
-  if(form){
-    form.addEventListener('submit', function(e){
-      e.preventDefault();
-      var name = document.getElementById('cf-name').value;
-      var email = document.getElementById('cf-email').value;
-      var message = document.getElementById('cf-message').value;
-      var serviceName = form.getAttribute('data-service') || '';
-      var subject = serviceName ? ('Enquiry: '+serviceName) : 'Enquiry via website';
-      var body = message + '\n\n' + name + ' (' + email + ')';
-      window.location.href = 'mailto:'+COMPANY.email+'?subject='+encodeURIComponent(subject)+'&body='+encodeURIComponent(body);
-      var note = document.getElementById('cf-note');
-      if(note) note.style.display = 'block';
-    });
+  if(form && !form.getAttribute('data-bound')){
+    form.setAttribute('data-bound', '1');
+    initContactForm(form);
   }
+}
+
+/* Contact form → POST /api/contact-lead (creates a Zoho CRM Lead).
+   Client-side rules mirror api/contact-lead.js so errors show before the request. */
+function initContactForm(form){
+  var CF_EMAIL_RE = /^[^\s@]+@[^\s@.]+(\.[^\s@.]+)*\.[^\s@.]{2,}$/;
+  var FIELD_INPUT = { name:'cf-name', company:'cf-company', email:'cf-email', phone:'cf-phone', service:'cf-service', message:'cf-message' };
+  var ORDER = ['name','company','email','phone','service','message'];
+  var btn = form.querySelector('button[type="submit"]');
+  var btnHtml = btn.innerHTML;
+  var status = document.getElementById('cf-status');
+  var sending = false;
+
+  function el(id){ return document.getElementById(id); }
+  function val(id){ var x = el(id); return x ? x.value.replace(/\s+/g, ' ').trim() : ''; }
+  function escHtml(s){
+    return String(s).replace(/[&<>"']/g, function(c){ return { '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]; });
+  }
+  function serviceSlug(){
+    var fixed = form.getAttribute('data-service');
+    if(fixed) return fixed;
+    var sel = el('cf-service');
+    return sel ? sel.value : '';
+  }
+  function serviceName(slug){
+    for(var i = 0; i < SERVICES.length; i++){ if(SERVICES[i].slug === slug) return SERVICES[i].name; }
+    return '';
+  }
+  function clearInvalid(){
+    Array.prototype.forEach.call(form.querySelectorAll('.field.invalid'), function(f){ f.classList.remove('invalid'); });
+    Array.prototype.forEach.call(form.querySelectorAll('[aria-invalid]'), function(x){ x.removeAttribute('aria-invalid'); });
+  }
+  function markInvalid(names){
+    var first = null;
+    ORDER.forEach(function(n){
+      if(names.indexOf(n) === -1) return;
+      var input = el(FIELD_INPUT[n]);
+      if(!input) return;
+      var field = input.closest('.field');
+      if(field) field.classList.add('invalid');
+      input.setAttribute('aria-invalid', 'true');
+      if(!first) first = input;
+    });
+    if(first) first.focus();
+    return !!first;
+  }
+  function setStatus(html, isError){
+    status.classList.toggle('error', !!isError);
+    status.innerHTML = html;
+  }
+  function resetButton(){
+    sending = false;
+    btn.disabled = false;
+    btn.innerHTML = btnHtml;
+  }
+
+  function collect(){
+    var cc = el('cf-cc').value;
+    var number = el('cf-phone').value.trim();
+    return {
+      name: val('cf-name'),
+      company: val('cf-company'),
+      email: val('cf-email'),
+      cc: cc,
+      number: number,
+      phone: cc + ' ' + number,
+      service: serviceSlug(),
+      message: el('cf-message').value.trim(),
+      page: location.pathname,
+      hp: el('cf-hp').value
+    };
+  }
+  function validate(d){
+    var bad = [];
+    if(d.name.length < 1 || d.name.length > 80) bad.push('name');
+    if(d.company.length < 1 || d.company.length > 200) bad.push('company');
+    if(!d.email || d.email.length > 100 || !CF_EMAIL_RE.test(d.email)) bad.push('email');
+    var digits = d.number.replace(/\D/g, '');
+    var total = (d.cc + digits).replace(/\D/g, '').length;   // server: 8–16 digits incl. country code
+    if(!/^[0-9\s().\-]+$/.test(d.number) || digits.length < 6 || digits.length > 14 || total < 8 || total > 16) bad.push('phone');
+    if(!d.service || !serviceName(d.service)) bad.push('service');
+    if(d.message.length < 1 || d.message.length > 5000) bad.push('message');
+    return bad;
+  }
+
+  function showDone(d){
+    var first = d.name.split(' ')[0];
+    var wrap = document.createElement('div');
+    wrap.className = 'form-done';
+    wrap.innerHTML = ''
+      + '<h3 tabindex="-1">Thanks, '+escHtml(first)+'.</h3>'
+      + '<p>We&rsquo;ve received your message about '+escHtml(serviceName(d.service))+'. Our team will get back to you shortly.</p>'
+      + '<div class="form-done-contact">'
+      +   '<a href="tel:'+COMPANY.phone.replace(/\s+/g,'')+'">'+COMPANY.phone+'</a>'
+      +   '<a href="mailto:'+COMPANY.email+'">'+COMPANY.email+'</a>'
+      + '</div>';
+    form.parentNode.replaceChild(wrap, form);
+    wrap.querySelector('h3').focus();
+  }
+  function showFailure(d){
+    var sName = serviceName(d.service);
+    var subject = 'Enquiry: ' + (sName || 'website');
+    var body = d.message + '\n\n' + d.name + '\n' + d.company + '\n' + d.phone;
+    var mail = 'mailto:' + COMPANY.email + '?subject=' + encodeURIComponent(subject) + '&body=' + encodeURIComponent(body);
+    setStatus('Something went wrong and your message was not sent. Please email us at '
+      + '<a href="'+escHtml(mail)+'">'+COMPANY.email+'</a> or message us on '
+      + '<a href="'+whatsappLink()+'" target="_blank" rel="noopener">WhatsApp</a>.', true);
+  }
+
+  form.addEventListener('submit', function(e){
+    e.preventDefault();
+    if(sending) return;
+    clearInvalid();
+    setStatus('', false);
+
+    var d = collect();
+    if(markInvalid(validate(d))) return;
+
+    sending = true;
+    btn.disabled = true;
+    btn.textContent = 'Sending…';
+
+    var payload = { name:d.name, company:d.company, email:d.email, phone:d.phone, service:d.service, message:d.message, page:d.page, hp:d.hp };
+    var ctrl = (typeof AbortController !== 'undefined') ? new AbortController() : null;
+    var timer = ctrl ? setTimeout(function(){ ctrl.abort(); }, 15000) : null;
+
+    fetch('/api/contact-lead', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+      signal: ctrl ? ctrl.signal : undefined
+    })
+      .then(function(resp){
+        return resp.json().catch(function(){ return null; }).then(function(json){ return { status: resp.status, json: json }; });
+      })
+      .then(function(r){
+        if(timer) clearTimeout(timer);
+        if(r.status === 200 && r.json && r.json.ok === true){ showDone(d); return; }
+        resetButton();
+        if(r.status === 400 && r.json && r.json.error === 'validation' && Array.isArray(r.json.fields) && markInvalid(r.json.fields)) return;
+        showFailure(d);
+      })
+      .catch(function(){
+        if(timer) clearTimeout(timer);
+        resetButton();
+        showFailure(d);
+      });
+  });
 }
 
 /* Routing works two ways from one source:
