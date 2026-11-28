@@ -7,7 +7,8 @@
     "dev": "node dev-server.js",
     "start": "node dev-server.js",
     "build": "python build/rebuild.py",
-    "preview": "serve dist -c serve.json -l 3000"
+    "preview": "serve dist -c serve.json -l 3000",
+    "test": "node --test tests/*.test.js"
   },
   "keywords": [
     "zyvex",

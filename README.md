@@ -162,6 +162,50 @@ The importer swaps in this site's navigation and footer, moves landing assets un
 
 ---
 
+## Contact form → Zoho CRM
+
+`api/contact-lead.js` is a Vercel serverless function at **`POST /api/contact-lead`**.
+It validates a contact-form submission and creates a Lead in Zoho CRM (India data
+centre: `accounts.zoho.in` / `www.zohoapis.in`). It uses Node 18+ built-in `fetch`
+and has no npm dependencies.
+
+**Request:** `Content-Type: application/json`, same-origin. If an `Origin` header
+is sent, it must be `https://zyvextech.co`, `https://www.zyvextech.co`,
+`https://zyvextech-nu.vercel.app`, one of this project's Vercel preview / branch URLs
+(`^https://zyvextech-[a-z0-9-]+\.vercel\.app$`), or `http://localhost:*` /
+`http://127.0.0.1:*`. Anything else gets a 403.
+
+| Field | Rules |
+|---|---|
+| `name` | required, 1–80 chars. One word, or a first word longer than 40 chars → whole name in `Last_Name`; otherwise the first word → `First_Name`, the rest → `Last_Name` |
+| `company` | required, 1–200 chars |
+| `email` | required, ≤100 chars, basic email format |
+| `phone` | required, ≤30 chars, 8–16 digits; may contain spaces, `-`, `.`, `()` and a leading `+`. Saved as `+` followed by the digits |
+| `service` | required, a service **slug** (e.g. `performance-marketing`). It maps to the Zoho `Lead_Type` label in `SERVICE_MAP` |
+| `message` | required, 1–5000 chars |
+| `page` | optional, a path starting with `/` (≤200 chars), appended to the Lead description |
+| `hp` | honeypot. Must be empty. If it is filled, the endpoint returns success and saves nothing |
+
+**Responses:** `200 {ok:true}` · `400 {ok:false,error:"invalid_json"}` ·
+`400 {ok:false,error:"validation",fields:[...]}` · `403` origin not allowed ·
+`405` not POST · `500 {ok:false,error:"not_configured"}` ·
+`502 {ok:false,error:"crm_failed"}`.
+
+**Environment variables** (set in Vercel → Project → Settings → Environment
+Variables; never commit them, and `.env*` files are git-ignored):
+
+- `ZOHO_CLIENT_ID`
+- `ZOHO_CLIENT_SECRET`
+- `ZOHO_REFRESH_TOKEN`: a refresh token from a Zoho self-client with the `ZohoCRM.modules.leads.CREATE` scope
+
+**Tests** (Node 22+; `fetch` is mocked, so nothing reaches Zoho):
+
+```bash
+npm test
+```
+
+---
+
 ## Known gaps
 
 - **Old SPA case-study pages** (`pageWorks`, `pageWorkDetail`, `WORKS` data) are now only used by the single-file preview artifact (hash mode); the live site serves the imported portfolio. The home page, service pages and blog still use `WORKS` for thumbnails and related-work rows.
